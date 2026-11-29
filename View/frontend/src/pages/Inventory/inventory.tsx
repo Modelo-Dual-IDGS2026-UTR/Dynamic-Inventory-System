@@ -508,7 +508,7 @@ export const Inventory: React.FC = () => {
       {isAdminOrSuper && (
         <div className={styles.statsGrid}>
           <div className={styles.statCard}>
-            <div className={`${styles.statIcon} ${styles.iconRed}`}>🪑</div>
+            <div className={`${styles.statIcon} ${styles.iconRed}`}>▦</div>
             <div className={styles.statInfo}>
               <span className={styles.statLabel}>Total de Mobiliario</span>
               <span className={styles.statValue}>{totalItems}</span>
@@ -560,7 +560,6 @@ export const Inventory: React.FC = () => {
       {isSuperAdmin && isDeleteMode && (
         <div className={styles.deleteModeBanner}>
           <div className={styles.deleteModeInfo}>
-            <span className={styles.deleteModeIcon}>🗑️</span>
             <span className={styles.deleteModeTitle}>Modo Borrar Activos</span>
             <span className={styles.deleteModeCounter}>
               {selectedItemIdsForDeletion.length} de {filteredItems.length} seleccionado(s)
@@ -761,7 +760,7 @@ export const Inventory: React.FC = () => {
                 {isEditingItem ? (
                   <form onSubmit={saveEditing} className={styles.detailSection}>
                     <div className={styles.sectionHeader}>
-                      <span>✏️ Editar Información</span>
+                      <span>Editar Información</span>
                     </div>
                     <div className={styles.keyValueGrid}>
                       <label htmlFor="editItemName" className={styles.keyLabel}>Nombre:</label>
@@ -1001,7 +1000,7 @@ export const Inventory: React.FC = () => {
                       type="button"
                       onClick={startEditing}
                     >
-                      <span>✏️ Editar Activo</span>
+                      <span>Editar Activo</span>
                     </button>
                   )}
                   {isSuperAdmin && (
@@ -1011,7 +1010,7 @@ export const Inventory: React.FC = () => {
                       disabled={isDeletingItem}
                       onClick={() => handleDeleteSingleItem(selectedItem)}
                     >
-                      <span>🗑️ Eliminar Activo</span>
+                      <span>Eliminar Activo</span>
                     </button>
                   )}
                   <button
@@ -1067,7 +1066,6 @@ export const Inventory: React.FC = () => {
                     </ul>
                   ) : (
                     <div className={styles.emptyStateHistory}>
-                      <span className={styles.emptyStateIcon}>📋</span>
                       <p className={styles.emptyStateText}>Sin movimientos recientes</p>
                     </div>
                   )}
