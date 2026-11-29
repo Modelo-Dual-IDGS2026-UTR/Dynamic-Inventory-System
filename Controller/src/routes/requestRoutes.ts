@@ -24,7 +24,7 @@ requestRouter.get('/received-requests/:userId', VerifyJWT(), SearchReceivedReque
 
 requestRouter.get('/all-requests', VerifyJWT(1), SearchAllRequests);
 
-requestRouter.get('/request-summary', VerifyJWT(2), RequestSummary);
+requestRouter.get('/request-summary', VerifyJWT(1), RequestSummary);
 
 requestRouter.get('/one-request/:id', VerifyJWT(), SearchRequestById);
 

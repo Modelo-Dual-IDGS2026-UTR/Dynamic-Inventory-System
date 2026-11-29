@@ -521,7 +521,12 @@ const SetRequestStatus = (status: number, label: string) =>
             return res.status(200).json({ requestStatus: status });
         } catch (error) {
             if (error instanceof Error && ['Request not found', 'Only pending requests can be resolved', 'You cannot accept your own request'].includes(error.message)) {
-                return res.status(error.message === 'Request not found' ? 404 : 409).json({ message: error.message });
+                const status = error.message === 'Request not found'
+                    ? 404
+                    : error.message === 'You cannot accept your own request'
+                        ? 403
+                        : 409;
+                return res.status(status).json({ message: error.message });
             }
             if (error instanceof Error && error.message.startsWith('Only the responsible receiver')) {
                 return res.status(403).json({ message: error.message });

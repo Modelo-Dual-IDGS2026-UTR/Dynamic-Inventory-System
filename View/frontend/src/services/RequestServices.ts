@@ -84,7 +84,6 @@ export interface CreateRequestPayload {
   status: RequestStatus;
   fk_item: number;
   fk_user: number;
-  fk_category: number;
 }
 
 export async function createRequest(payload: CreateRequestPayload): Promise<InventoryRequest> {

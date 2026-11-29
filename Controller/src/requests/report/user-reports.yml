@@ -8,7 +8,7 @@ http:
   url: http://localhost:3000/api/report/user-reports/1
   headers:
     - name: Cookie
-      value: jwtToken=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjIsInJvbGUiOjEsImlhdCI6MTc5MDc5Mzc2OCwiZXhwIjoxNzkwNzkzNzk4fQ.GpQDapeWH-kMGKQAI4lJ-mzqbLBHTsCHx-RtIiCTtMs
+      value: jwtToken=<ACCESS_TOKEN>
   auth: inherit
 
 settings:

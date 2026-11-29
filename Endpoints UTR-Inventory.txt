@@ -606,11 +606,10 @@ Dedicated endpoint for creating a request.
   "description": "String",
   "status": "Integer",
   "fk_item": "Int",
-  "fk_user": "Int",
-  "fk_category": "Int"
+  "fk_user": "Int (employee responsible as receiver userId)"
 }
          
-         Security: Admin , Superadmin
+         Security: Basic, Admin & Superadmin
 	* /api/request/user-requests/:user_id - GET
 Dedicated endpoint for reading all requests in a brief way.
           Security: Basic, Admin & Superadmin

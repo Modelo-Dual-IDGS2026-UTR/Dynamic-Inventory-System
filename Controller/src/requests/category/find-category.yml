@@ -8,7 +8,7 @@ http:
   url: http://localhost:3000/api/category/find-category/28
   headers:
     - name: Cookie
-      value: jwtToken=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjIsInJvbGUiOjEsImlhdCI6MTc5MDY0MzA2MCwiZXhwIjoxNzkwNjQzOTYwfQ.XaK0TpOO1mVYzCdmBmMIUSOmMqDlkdt5UF1iuJFsBa8
+      value: jwtToken=<ACCESS_TOKEN>
   auth: inherit
 
 settings:

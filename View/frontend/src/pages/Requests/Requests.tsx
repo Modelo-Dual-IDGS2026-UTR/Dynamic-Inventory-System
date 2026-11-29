@@ -3,7 +3,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../utils/auth';
 import type { InventoryRequest, Item, RequestStatus } from '../../types';
 import { acceptRequest, createRequest, getAllRequests, getReceivedRequests, getUserRequests, rejectRequest } from '../../services/RequestServices';
-import { getItems } from '../../services/ItemServices';
+import { getAllItems } from '../../services/ItemServices';
 import styles from './Requests.module.css';
 
 const statusLabels: Record<RequestStatus, string> = { 1: 'Pendiente', 2: 'Aceptada', 3: 'Rechazada' };
@@ -70,7 +70,7 @@ export const Requests: React.FC<RequestsProps> = ({ view }) => {
 
   useEffect(() => {
     void loadRequests();
-    getItems().then(setItems).catch((loadError: unknown) => {
+    getAllItems().then(setItems).catch((loadError: unknown) => {
       setError(loadError instanceof Error ? loadError.message : 'No se pudieron cargar los artículos para solicitar.');
     });
   }, [loadRequests]);
@@ -79,9 +79,10 @@ export const Requests: React.FC<RequestsProps> = ({ view }) => {
     const itemId = (location.state as { itemId?: number } | null)?.itemId;
     const canRequestItem = items.some((item) =>
       item.itemId === itemId
+      && Boolean(item.fk_user_responsible?.id)
       && item.fk_user_responsible?.id !== currentUser?.employeeId
     );
-    if (itemId && canRequestItem) {
+    if (itemId && currentUser?.employeeId && canRequestItem) {
       setSelectedItemId(itemId);
       setIsFormOpen(true);
     }
@@ -108,9 +109,13 @@ export const Requests: React.FC<RequestsProps> = ({ view }) => {
     : personalHistoryRequests;
 
   const openForm = () => {
+    if (!currentUser?.employeeId) {
+      setFormMessage('Tu cuenta no está vinculada a un empleado y no puede solicitar resguardos.');
+      return;
+    }
     setFormMessage('');
     setIsFormOpen(true);
-    void getItems()
+    void getAllItems()
       .then(setItems)
       .catch((loadError: unknown) => {
         setError(loadError instanceof Error ? loadError.message : 'No se pudieron cargar los artículos para solicitar.');
@@ -137,6 +142,10 @@ export const Requests: React.FC<RequestsProps> = ({ view }) => {
       setFormMessage('El artículo seleccionado no tiene un responsable al cual enviar la solicitud.');
       return;
     }
+    if (!currentUser?.employeeId) {
+      setFormMessage('Tu cuenta no está vinculada a un empleado y no puede solicitar resguardos.');
+      return;
+    }
     if (selectedItem.fk_user_responsible?.id === currentUser.employeeId) {
       setFormMessage('No puedes solicitar un artículo que ya tienes asignado como resguardo.');
       return;
@@ -151,7 +160,6 @@ export const Requests: React.FC<RequestsProps> = ({ view }) => {
         status: 1,
         fk_item: selectedItem.itemId,
         fk_user: receiverId,
-        fk_category: typeof selectedItem.category === 'object' && selectedItem.category ? selectedItem.category.id : 0,
       });
       setRequestName('');
       setDescription('');
@@ -170,7 +178,7 @@ export const Requests: React.FC<RequestsProps> = ({ view }) => {
       if (action === 'accept') await acceptRequest(requestId);
       else await rejectRequest(requestId);
       await loadRequests();
-      const refreshedItems = await getItems();
+      const refreshedItems = await getAllItems();
       setItems(refreshedItems);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'No se pudo actualizar la solicitud.');
@@ -184,7 +192,9 @@ export const Requests: React.FC<RequestsProps> = ({ view }) => {
       <header className={styles.header}>
         <div><h1>{content.title}</h1><p className={styles.subtitle}>{content.subtitle}</p></div>
         <div className={styles.headerActions}>
-          <button className={styles.primaryButton} type="button" onClick={openForm}>+ Solicitar resguardo</button>
+          {currentUser?.employeeId && (
+            <button className={styles.primaryButton} type="button" onClick={openForm}>+ Solicitar resguardo</button>
+          )}
           <button className={styles.refreshButton} type="button" onClick={() => void loadRequests()}>Actualizar</button>
         </div>
       </header>
@@ -222,8 +232,8 @@ export const Requests: React.FC<RequestsProps> = ({ view }) => {
         <section className={styles.historyCard}>
           <div className={styles.historyHeader}>
             <div>
-              <h2>Mis resguardos</h2>
-              <p>Artículos aceptados y asignados a tu cuenta.</p>
+              <h2>Solicitudes aceptadas</h2>
+              <p>Historial de solicitudes aceptadas asociadas a tu cuenta.</p>
             </div>
           </div>
           {ownCustodyRequests.length === 0 ? <div className={styles.empty}>No tienes resguardos aceptados.</div> : (
@@ -239,8 +249,8 @@ export const Requests: React.FC<RequestsProps> = ({ view }) => {
           <section className={styles.historyCard}>
             <div className={styles.historyHeader}>
               <div>
-                <h2>{currentView === 'superadmin' && showCompleteHistory ? 'Historial completo' : 'Historial de mis resguardos'}</h2>
-                <p>{currentView === 'superadmin' && showCompleteHistory ? 'Todas las solicitudes y sus estados del sistema.' : 'Trazabilidad de tus solicitudes de resguardo.'}</p>
+                  <h2>{currentView === 'superadmin' && showCompleteHistory ? 'Historial completo' : 'Historial de mis solicitudes'}</h2>
+                  <p>{currentView === 'superadmin' && showCompleteHistory ? 'Todas las solicitudes y sus estados del sistema.' : 'Trazabilidad de tus solicitudes de resguardo.'}</p>
               </div>
               {currentView === 'superadmin' && <button className={styles.toggleButton} type="button" onClick={() => setShowCompleteHistory((value) => !value)}>{showCompleteHistory ? 'Ver mis resguardos' : 'Ver historial completo'}</button>}
             </div>

@@ -8,7 +8,7 @@ http:
   url: http://localhost:3000/api/item/read-items
   headers:
     - name: Cookie
-      value: jwtToken=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjUsInJvbGUiOjEsImlhdCI6MTc5MzgwNjMwMCwiZXhwIjoxNzkzODA3MjAwfQ.QbQMyBNMo2paUK0NMTC5rJKFmdAlznBe0nrn5bOG90Q
+      value: jwtToken=<ACCESS_TOKEN>
   auth: inherit
 
 settings:

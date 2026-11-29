@@ -8,7 +8,7 @@ http:
   url: http://localhost:3000/api/user/delete-user/4
   headers:
     - name: Cookie
-      value: jwtToken=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjMsInJvbGUiOjEsImlhdCI6MTc5NDU5NTMwNiwiZXhwIjoxNzk0NTk2MjA2fQ.xqGoKObdk2I2MA7RgGCB6-eZcqCN5afNwMKEtjSlQaQ
+      value: jwtToken=<ACCESS_TOKEN>
   body:
     type: json
     data: ""

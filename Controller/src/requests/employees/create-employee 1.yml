@@ -8,16 +8,16 @@ http:
   url: http://localhost:3000/api/employee/create-employee
   headers:
     - name: Cookie
-      value: jwtToken=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjMsInJvbGUiOjEsImlhdCI6MTc5NDU5NTMwNiwiZXhwIjoxNzk0NTk2MjA2fQ.xqGoKObdk2I2MA7RgGCB6-eZcqCN5afNwMKEtjSlQaQ
+      value: jwtToken=<ACCESS_TOKEN>
   body:
     type: json
     data: |-
       {
-          "employeeId": 778,
-          "firstName": "ruben",
-          "lastName": "Dobas" ,
+          "employeeId": 777,
+          "firstName": "Samuel",
+          "lastName": "De Luque" ,
           "employeeType": "Tiempo Completo",
-          "email": "jira.utr@utr.edu.mx",
+          "email": "vegeta777@gmail.com",
           "area": "Comunicaciones",
           "status": true
       }
