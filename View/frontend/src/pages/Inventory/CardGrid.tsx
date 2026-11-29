@@ -29,6 +29,8 @@ function CardGrid({
                 return styles.statusInStock;
             case 'Damaged':
                 return styles.statusDamaged;
+            case 'Not Assigned':
+                return styles.statusNotAssigned;
             default:
                 return '';
         }
@@ -69,7 +71,7 @@ function CardGrid({
                         role="button"
                     >
                         <div className={styles.gridCardHeader}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                            <div className={styles.gridCardHeaderInfo}>
                                 {isDeleteMode && (
                                     <div
                                         className={styles.cardCheckboxWrapper}

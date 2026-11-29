@@ -8,7 +8,7 @@
 /* Stats Cards Section */
 .statsGrid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 16px;
 }
 
@@ -52,6 +52,11 @@
 .iconWarning {
   background-color: #fee2e2;
   color: #b91c1c;
+}
+
+.iconNeutral {
+  background-color: #f1f5f9;
+  color: #475569;
 }
 
 .statInfo {
@@ -188,6 +193,13 @@
   gap: 8px;
 }
 
+.gridCardHeaderInfo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .gridCardHeader h3 {
   margin: 0;
   color: #1f2937;
@@ -279,6 +291,11 @@
 .statusDamaged {
   background-color: #fee2e2;
   color: #b91c1c;
+}
+
+.statusNotAssigned {
+  background-color: #f1f5f9;
+  color: #475569;
 }
 
 table {
@@ -526,6 +543,17 @@ tbody tr:focus-visible {
   font-weight: 600;
   background-color: #fee2e2;
   color: #b91c1c;
+}
+
+.statusBadgeNotAssigned {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 9999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background-color: #f1f5f9;
+  color: #475569;
 }
 
 .modalRightColumn {
@@ -863,12 +891,6 @@ tbody tr:focus-visible {
   transition-delay: 0.1s;
 }
 
-.fabItemsWrapperClosing .fabBtn {
-  opacity: 1;
-  transform: translateY(64px) scale(1);
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
 @keyframes fabFadeInUp {
   from {
     opacity: 0;
@@ -1164,6 +1186,8 @@ tbody tr:focus-visible {
   position: relative;
   width: 520px;
   max-width: 95%;
+  max-height: 90vh;
+  overflow-y: auto;
   background-color: #ffffff;
   border-radius: 16px;
   padding: 32px;
@@ -1288,6 +1312,12 @@ tbody tr:focus-visible {
   font-weight: 600;
   color: #4b5563;
   margin-bottom: 8px;
+}
+
+@media (max-width: 1200px) {
+  .statsGrid {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 @media (max-width: 1024px) {

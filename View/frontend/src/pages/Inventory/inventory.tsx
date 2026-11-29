@@ -1,18 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useView } from '../../context/ViewContext';
 import styles from './Inventario.module.css';
 import ItemTable from './ItemTable';
 import CardGrid from './CardGrid';
-import type { Item } from '../../types';
+import type { Item, ItemStatus } from '../../types';
 import type { Place } from '../../types/PlaceModel';
 import { createItem, getItems, setItemStatus, deleteItem, updateItem } from '../../services/ItemServices';
 import { getCategories, type Category } from '../../services/CategoryServices';
 import { getPlaces } from '../../services/PlaceServices';
 import { createReport } from '../../services/ReportServices';
 import { getItemHistory, type HistoryItem } from '../../services/HistoryServices';
+import { getAllUsers, type UserAccount } from '../../services/UserServices';
 import { useAuth } from '../../utils/auth';
-import type { ReportPriority } from '../../types';
+import { ReportForm } from '../../components/reports/ReportForm';
 
 type FabAction = 'edit' | 'delete' | 'add';
 
@@ -31,13 +32,11 @@ export const Inventory: React.FC = () => {
   const [items, setItems] = useState<Item[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [availablePlaces, setAvailablePlaces] = useState<Place[]>([]);
+  const [users, setUsers] = useState<UserAccount[]>([]);
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
   const [itemHistory, setItemHistory] = useState<HistoryItem[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [isReportOpen, setIsReportOpen] = useState(false);
-  const [reportPriority, setReportPriority] = useState<ReportPriority>(2);
-  const [reportReason, setReportReason] = useState('');
-  const [reportDetails, setReportDetails] = useState('');
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
   const [reportMessage, setReportMessage] = useState('');
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
@@ -53,6 +52,7 @@ export const Inventory: React.FC = () => {
   const [isFabExpanded, setIsFabExpanded] = useState(false);
   const [fabBaseAction, setFabBaseAction] = useState<FabAction>('edit');
   const [isFabClosing, setIsFabClosing] = useState(false);
+  const fabTransitionTimeoutRef = useRef<number | null>(null);
   const [isDeleteMode, setIsDeleteMode] = useState(false);
   const [selectedItemIdsForDeletion, setSelectedItemIdsForDeletion] = useState<number[]>([]);
   const [editFormData, setEditFormData] = useState({
@@ -82,6 +82,12 @@ export const Inventory: React.FC = () => {
     getPlaces().then(setAvailablePlaces).catch((error: unknown) => {
       setItemMessage(error instanceof Error ? error.message : 'No se pudieron cargar los lugares.');
     });
+  }, []);
+
+  useEffect(() => () => {
+    if (fabTransitionTimeoutRef.current !== null) {
+      window.clearTimeout(fabTransitionTimeoutRef.current);
+    }
   }, []);
 
   useEffect(() => {
@@ -117,12 +123,12 @@ export const Inventory: React.FC = () => {
     const itemCategory = typeof item.category === 'string' ? item.category : item.category?.name;
     const matchesCategory = !categoryFilter || itemCategory === categoryFilter;
     const matchesPlace = !placeFilter || item.fk_place?.placeName === placeFilter;
+    const currentEmployeeId = currentUser?.employeeId;
     const responsibleId = item.fk_user_responsible?.employeeId ?? item.fk_user_responsible?.id;
-    const currentUserId = currentUser?.employeeId ?? currentUser?.userId;
     const matchesOwnItems = !ownItemsOnly || (
-      currentUserId !== undefined
+      Boolean(currentEmployeeId)
       && responsibleId !== undefined
-      && responsibleId === currentUserId
+      && responsibleId === currentEmployeeId
     );
     return matchesSearch && matchesCategory && matchesPlace && matchesOwnItems;
   });
@@ -146,6 +152,28 @@ export const Inventory: React.FC = () => {
     : Number(currentUser?.fk_role);
   const isAdminOrSuper = Number.isFinite(userRole) && userRole <= 2;
   const isSuperAdmin = userRole === 1;
+  const employeeAccounts = Array.from(
+    new Map(
+      users
+        .filter((user) => user.employeeId !== null && user.employeeId !== undefined || user.employee)
+        .map((user) => [
+          user.userId,
+          {
+            userId: user.userId,
+            label: `${user.firstName} ${user.lastName}`.trim(),
+          },
+        ])
+    ).values()
+  );
+
+  useEffect(() => {
+    if (!isSuperAdmin) return;
+    getAllUsers()
+      .then(setUsers)
+      .catch((error: unknown) => {
+        setReportMessage(error instanceof Error ? error.message : 'No se pudieron cargar las cuentas asignables.');
+      });
+  }, [isSuperAdmin]);
 
   const startEditing = () => {
     if (!selectedItem) return;
@@ -231,7 +259,7 @@ export const Inventory: React.FC = () => {
     }
   };
 
-  const handleStatusChange = async (newStatus: 'In Use' | 'In Stock' | 'Damaged') => {
+  const handleStatusChange = async (newStatus: ItemStatus) => {
     if (!selectedItem || selectedItem.itemStatus === newStatus) return;
     setIsUpdatingStatus(true);
     setAdminActionMessage('');
@@ -251,11 +279,34 @@ export const Inventory: React.FC = () => {
   };
 
   const resetFab = () => {
+    if (fabTransitionTimeoutRef.current !== null) {
+      window.clearTimeout(fabTransitionTimeoutRef.current);
+      fabTransitionTimeoutRef.current = null;
+    }
     setFabBaseAction('edit');
     setIsFabExpanded(false);
     setIsFabClosing(false);
     setIsDeleteMode(false);
     setSelectedItemIdsForDeletion([]);
+  };
+
+  const closeFabWithTransition = (action: 'add' | 'delete') => {
+    if (fabTransitionTimeoutRef.current !== null) return;
+
+    setIsFabClosing(true);
+    fabTransitionTimeoutRef.current = window.setTimeout(() => {
+      fabTransitionTimeoutRef.current = null;
+      setFabBaseAction(action);
+      setIsFabExpanded(false);
+      setIsFabClosing(false);
+      if (action === 'add') {
+        setItemMessage('');
+        setIsItemModalOpen(true);
+      } else {
+        setIsDeleteMode(true);
+        setSelectedItemIdsForDeletion([]);
+      }
+    }, 300);
   };
 
   const handleToggleSelectItemForDeletion = (itemId: number) => {
@@ -278,7 +329,8 @@ export const Inventory: React.FC = () => {
   const handleDeleteSelectedItems = async () => {
     if (selectedItemIdsForDeletion.length === 0) return;
 
-    const count = selectedItemIdsForDeletion.length;
+    const selectedIds = [...selectedItemIdsForDeletion];
+    const count = selectedIds.length;
     const confirmDelete = window.confirm(
       count === 1
         ? '¿Estás seguro de que deseas dar de baja y eliminar el activo seleccionado? Esta acción no se puede deshacer.'
@@ -292,20 +344,23 @@ export const Inventory: React.FC = () => {
     setAdminActionMessage('');
     setAdminActionError('');
     try {
-      const deletePromises = selectedItemIdsForDeletion.map((id) => deleteItem(id));
+      const deletePromises = selectedIds.map((id) => deleteItem(id));
       const settled = await Promise.allSettled(deletePromises);
-      const successfulIds = selectedItemIdsForDeletion.filter(
+      const successfulIds = selectedIds.filter(
         (_, idx) => settled[idx].status === 'fulfilled'
       );
-      const failedCount = settled.length - successfulIds.length;
+      const failedIds = selectedIds.filter(
+        (_, idx) => settled[idx].status === 'rejected'
+      );
+      const failedCount = failedIds.length;
 
       setItems((prev) => prev.filter((currentItem) => !successfulIds.includes(currentItem.itemId)));
       if (selectedItem && successfulIds.includes(selectedItem.itemId)) {
         setSelectedItem(null);
       }
-      setSelectedItemIdsForDeletion([]);
-      setIsDeleteMode(false);
-      setFabBaseAction('edit');
+      setSelectedItemIdsForDeletion(failedIds);
+      setIsDeleteMode(failedIds.length > 0);
+      setFabBaseAction(failedIds.length > 0 ? 'delete' : 'edit');
 
       if (failedCount === 0) {
         setAdminActionMessage(
@@ -351,30 +406,17 @@ export const Inventory: React.FC = () => {
     }
   };
 
-  const submitReport = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const placeId = selectedItem?.fk_place?.placeId
-      ?? (selectedItem?.fk_place as unknown as { id?: number } | undefined)?.id;
-    if (!selectedItem || !currentUser || !placeId || !reportReason || !reportDetails.trim()) {
-      setReportMessage('Selecciona un motivo y describe el problema.');
+  const submitReport = async (payload: Parameters<typeof createReport>[0]) => {
+    if (!selectedItem || !currentUser || !payload.name || !payload.description || !payload.fk_item || !payload.dueDate) {
+      setReportMessage('Selecciona un artículo, escribe un título/motivo, fecha límite y describe el problema.');
       return;
     }
     setIsSubmittingReport(true);
     setReportMessage('');
     try {
-      await createReport({
-        name: reportReason,
-        description: reportDetails.trim(),
-        status: 1,
-        priority: reportPriority,
-        dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-        fk_user: currentUser.userId,
-        fk_item: selectedItem.itemId,
-        fk_place: placeId,
-      });
-      setReportMessage('Reporte enviado correctamente.');
-      setReportReason('');
-      setReportDetails('');
+      await createReport(payload);
+      setIsReportOpen(false);
+      setReportMessage('');
     } catch (submitError) {
       setReportMessage(submitError instanceof Error ? submitError.message : 'No se pudo enviar el reporte.');
     } finally {
@@ -454,10 +496,12 @@ export const Inventory: React.FC = () => {
   const inUseCount = items.filter((item) => item.itemStatus === 'In Use').length;
   const inStockCount = items.filter((item) => item.itemStatus === 'In Stock').length;
   const damagedCount = items.filter((item) => item.itemStatus === 'Damaged').length;
+  const notAssignedCount = items.filter((item) => item.itemStatus === 'Not Assigned').length;
 
   const inUsePercent = totalItems > 0 ? ((inUseCount / totalItems) * 100).toFixed(1) : '0.0';
   const inStockPercent = totalItems > 0 ? ((inStockCount / totalItems) * 100).toFixed(1) : '0.0';
   const damagedPercent = totalItems > 0 ? ((damagedCount / totalItems) * 100).toFixed(1) : '0.0';
+  const notAssignedPercent = totalItems > 0 ? ((notAssignedCount / totalItems) * 100).toFixed(1) : '0.0';
 
   return (
     <div className={styles.container}>
@@ -495,6 +539,14 @@ export const Inventory: React.FC = () => {
               <span className={styles.statSubtext}>{damagedPercent}% del total</span>
             </div>
           </div>
+          <div className={styles.statCard}>
+            <div className={`${styles.statIcon} ${styles.iconNeutral}`}>—</div>
+            <div className={styles.statInfo}>
+              <span className={styles.statLabel}>Sin Asignar</span>
+              <span className={styles.statValue}>{notAssignedCount}</span>
+              <span className={styles.statSubtext}>{notAssignedPercent}% del total</span>
+            </div>
+          </div>
         </div>
       )}
 
@@ -505,7 +557,7 @@ export const Inventory: React.FC = () => {
         <div className={styles.alertError}>{adminActionError}</div>
       )}
 
-      {isDeleteMode && (
+      {isSuperAdmin && isDeleteMode && (
         <div className={styles.deleteModeBanner}>
           <div className={styles.deleteModeInfo}>
             <span className={styles.deleteModeIcon}>🗑️</span>
@@ -597,16 +649,8 @@ export const Inventory: React.FC = () => {
                     type="button"
                     title="Agregar nuevo activo"
                     aria-label="Agregar activo"
-                    onClick={() => {
-                      setIsFabClosing(true);
-                      window.setTimeout(() => {
-                        setFabBaseAction('add');
-                        setIsFabExpanded(false);
-                        setIsFabClosing(false);
-                        setItemMessage('');
-                        setIsItemModalOpen(true);
-                      }, 300);
-                    }}
+                    disabled={isFabClosing}
+                    onClick={() => closeFabWithTransition('add')}
                   >
                     <svg viewBox="0 0 24 24" className={styles.fabIcon}>
                       <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
@@ -614,7 +658,7 @@ export const Inventory: React.FC = () => {
                   </button>
 
                   {/* 2.- Botón Rojo: Borrar Activo / Modo Borrar */}
-                  {isAdminOrSuper && (
+                  {isSuperAdmin && (
                     <button
                       className={`${styles.fabBtn} ${styles.fabDelete}`}
                       type="button"
@@ -626,19 +670,12 @@ export const Inventory: React.FC = () => {
                             : 'Activar modo borrar'
                       }
                       aria-label={selectedItem ? 'Eliminar activo' : 'Modo borrar'}
-                      disabled={isDeletingItem}
+                      disabled={isDeletingItem || isFabClosing}
                       onClick={() => {
                         if (selectedItem) {
                           handleDeleteSingleItem(selectedItem);
                         } else {
-                          setIsFabClosing(true);
-                          window.setTimeout(() => {
-                            setFabBaseAction('delete');
-                            setIsFabExpanded(false);
-                            setIsFabClosing(false);
-                            setIsDeleteMode(true);
-                            setSelectedItemIdsForDeletion([]);
-                          }, 300);
+                          closeFabWithTransition('delete');
                         }
                       }}
                     >
@@ -832,8 +869,12 @@ export const Inventory: React.FC = () => {
                         <span className={styles.keyLabel}>Nombre:</span>
                         <span className={styles.valueText}>{selectedItem.itemName || 'N/A'}</span>
 
-                        <span className={styles.keyLabel}>Código:</span>
-                        <span className={styles.valueText}>{selectedItem.codeBar || 'Sin código'}</span>
+                        {isAdminOrSuper && (
+                          <>
+                            <span className={styles.keyLabel}>Código:</span>
+                            <span className={styles.valueText}>{selectedItem.codeBar || 'Sin código'}</span>
+                          </>
+                        )}
 
                         <span className={styles.keyLabel}>Descripción:</span>
                         <span className={styles.valueText}>{selectedItem.itemDescription || 'Sin descripción'}</span>
@@ -866,13 +907,14 @@ export const Inventory: React.FC = () => {
                               disabled={isUpdatingStatus}
                               onBlur={() => setIsChangingStatusInline(false)}
                               onChange={(e) => {
-                                handleStatusChange(e.target.value as 'In Use' | 'In Stock' | 'Damaged');
+                                handleStatusChange(e.target.value as ItemStatus);
                                 setIsChangingStatusInline(false);
                               }}
                             >
                               <option value="In Stock">In Stock</option>
                               <option value="In Use">In Use</option>
                               <option value="Damaged">Damaged</option>
+                              <option value="Not Assigned">Not Assigned</option>
                             </select>
                           ) : (
                             <div
@@ -895,6 +937,11 @@ export const Inventory: React.FC = () => {
                               {selectedItem.itemStatus === 'Damaged' && (
                                 <span className={`${styles.statusBadgeDamaged} ${isAdminOrSuper ? styles.statusClickableBadge : ''}`}>
                                   Damaged {isAdminOrSuper && '▾'}
+                                </span>
+                              )}
+                              {selectedItem.itemStatus === 'Not Assigned' && (
+                                <span className={`${styles.statusBadgeNotAssigned} ${isAdminOrSuper ? styles.statusClickableBadge : ''}`}>
+                                  Not Assigned {isAdminOrSuper && '▾'}
                                 </span>
                               )}
                               {!selectedItem.itemStatus && (
@@ -948,7 +995,7 @@ export const Inventory: React.FC = () => {
               <div className={styles.modalRightColumn}>
                 {/* Bloque de Acciones Superior */}
                 <div className={styles.actionsBlock}>
-                  {isAdminOrSuper && (
+                    {isAdminOrSuper && (
                     <button
                       className={styles.editPrimaryBtn}
                       type="button"
@@ -957,7 +1004,7 @@ export const Inventory: React.FC = () => {
                       <span>✏️ Editar Activo</span>
                     </button>
                   )}
-                  {isAdminOrSuper && (
+                  {isSuperAdmin && (
                     <button
                       className={styles.deleteModalBtn}
                       type="button"
@@ -1083,49 +1130,24 @@ export const Inventory: React.FC = () => {
       {isReportOpen && selectedItem && (
         <div className={styles.reportOverlay} onClick={() => setIsReportOpen(false)}>
           <div className={styles.reportModal} onClick={(event) => event.stopPropagation()}>
-            <button
-              className={styles.closeBtn}
-              type="button"
-              onClick={() => setIsReportOpen(false)}
-              aria-label="Cerrar reporte"
-            >
+            <button className={styles.closeBtn} type="button" onClick={() => setIsReportOpen(false)} aria-label="Cerrar reporte">
               ✕
             </button>
             <h2>Reportar mobiliario</h2>
-            <p className={styles.reportItem}>Artículo: {selectedItem.itemName}</p>
-            <form className={styles.reportForm} onSubmit={submitReport}>
-              <label htmlFor="reportReason">Motivo del reporte</label>
-              <select id="reportReason" name="reportReason" value={reportReason} onChange={(event) => setReportReason(event.target.value)}>
-                <option value="" disabled>Selecciona un motivo</option>
-                <option value="damaged">Mobiliario dañado</option>
-                <option value="missing">Mobiliario faltante</option>
-                <option value="incorrect">Información incorrecta</option>
-              </select>
-              <label htmlFor="reportPriority">Prioridad</label>
-              <select id="reportPriority" name="reportPriority" value={reportPriority} onChange={(event) => setReportPriority(Number(event.target.value) as ReportPriority)}>
-                <option value={1}>Alta</option>
-                <option value={2}>Media</option>
-                <option value={3}>Baja</option>
-              </select>
-              <label htmlFor="reportDetails">Detalles</label>
-              <textarea
-                id="reportDetails"
-                name="reportDetails"
-                rows={4}
-                placeholder="Describe el problema"
-                value={reportDetails}
-                onChange={(event) => setReportDetails(event.target.value)}
-              />
-              {reportMessage && <p className={styles.reportMessage}>{reportMessage}</p>}
-              <div className={styles.reportActions}>
-                <button className={styles.cancelBtn} type="button" onClick={() => setIsReportOpen(false)}>
-                  Cancelar
-                </button>
-                <button className={styles.submitReportBtn} type="submit" disabled={isSubmittingReport}>
-                  {isSubmittingReport ? 'Enviando...' : 'Enviar reporte'}
-                </button>
-              </div>
-            </form>
+            <ReportForm
+              items={items}
+              places={availablePlaces}
+              userId={currentUser?.userId ?? 0}
+              initialItem={selectedItem}
+              employeeAccounts={employeeAccounts}
+              isAdmin={isAdminOrSuper}
+              isSuperAdmin={isSuperAdmin}
+              isSubmitting={isSubmittingReport}
+              message={reportMessage}
+              onSubmit={submitReport}
+              onValidationError={setReportMessage}
+              onCancel={() => setIsReportOpen(false)}
+            />
           </div>
         </div>
       )}
