@@ -50,8 +50,42 @@ export async function getItems(parameter: Record<string, unknown> = {}): Promise
         return Array.isArray(Items) ? Items : Items.data || [];
     } catch (error) {
         console.error('Error al cargar artículos:', error);
-        return [];
+        throw error;
     }
+}
+
+export async function getAllItems(): Promise<Item[]> {
+    const allItems: Item[] = [];
+    let page = 1;
+    let totalPages = 1;
+
+    do {
+        const response = await fetch(
+            `${API_URL}/item/read-items?page=${page}&pageSize=50`,
+            {
+                method: 'GET',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include'
+            }
+        );
+        if (!response.ok) {
+            const errorBody = await response.json().catch(() => null) as { message?: unknown } | null;
+            throw new Error(
+                typeof errorBody?.message === 'string'
+                    ? errorBody.message
+                    : `No se pudieron cargar los artículos (${response.status})`
+            );
+        }
+        const body = await response.json() as {
+            data?: Item[];
+            pagination?: { totalPages?: number };
+        };
+        if (Array.isArray(body.data)) allItems.push(...body.data);
+        totalPages = body.pagination?.totalPages ?? 1;
+        page += 1;
+    } while (page <= totalPages);
+
+    return allItems;
 }
 
 export async function getItemById(itemId: number): Promise<Item | null> {
