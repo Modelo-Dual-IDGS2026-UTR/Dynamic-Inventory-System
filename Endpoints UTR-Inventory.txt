@@ -1,4 +1,4 @@
-﻿Endpoints Dual Inventory System
+Endpoints Dual Inventory System
 Welcome to the Dual Inventory System (DIS). With this guide you will be able to use our REST API.
 Authentication
 OAuth2-JWT
@@ -387,11 +387,83 @@ Endpoint for getting all the reports created by a specific user
 	* /api/reports/assigned-reports/:userId - GET
 Dedicated endpoint for getting all reports assigned to a specific user 
           Security: Admin & Superadmin
-	* /api/reports/set-status/:reportId - PATCH 
-Dedicated endpoint for changing the status of a report
+	* /api/report/set-status/:reportId - PATCH 
+Dedicated endpoint for changing the status of a report.
           Security: Admin & Superadmin
+          Notes: Admin (role 2) cannot set status = 3 (Done) directly nor reopen a report already marked as Done (403 Forbidden); Admin must submit a resolution review request instead. Superadmin (role 1) can set status = 3 directly (automatically approving any open PENDING resolution review).
 {
-   "status": "Integer",
+   "status": "Integer (1: Pending, 2: In Progress, 3: Done)"
+}
+	* /api/report/set-assigned/:reportId - PATCH
+Dedicated endpoint for assigning or unassigning an employee user to a report.
+          Security: Superadmin
+          Notes: Assigned user must be active and linked to an employee (employeeId != null).
+{
+   "fk_user_assigned": "Integer | null"
+}
+	* /api/report/resolution-requests/:reportId - POST
+Dedicated endpoint for requesting Superadmin approval to mark a report as Done (status 3).
+          Security: Admin & Superadmin
+          Notes: Returns 409 Conflict if the report is already Done or already has a PENDING resolution review.
+{
+   "requestNote": "String (optional, max 500 chars)"
+}
+	* /api/report/resolution-requests/:reportId - GET
+Dedicated endpoint for listing all resolution review requests of a report in descending order.
+          Security: Admin & Superadmin
+	* /api/report/resolution-reviews/:reviewId - PATCH
+Dedicated endpoint for approving or rejecting a pending resolution review request. Approving sets reportStatus = 3 (Done); rejecting keeps reportStatus unchanged.
+          Security: Superadmin
+{
+   "decision": "APPROVED | REJECTED",
+   "reviewNote": "String (optional, max 500 chars)"
+}
+	* /api/report/comments/:reportId - GET
+Dedicated endpoint for listing all comments of a report in chronological order, including each comment's edit history under the `editHistory` array.
+          Security: Report creator, active assigned employee (employeeId required), & Superadmin
+Backend Sends
+[
+  {
+    "commentId": "Integer",
+    "fk_report": "Integer",
+    "content": "String",
+    "isEdited": "Boolean",
+    "createdAt": "Date",
+    "updatedAt": "Date",
+    "fk_user_author": {
+      "id": "Integer",
+      "firstName": "String",
+      "lastName": "String",
+      "universityId": "String | null",
+      "employeeId": "Integer | null"
+    },
+    "editHistory": [
+      {
+        "editId": "Integer",
+        "previousContent": "String",
+        "editedAt": "Date",
+        "fk_user_editor": {
+          "id": "Integer",
+          "firstName": "String",
+          "lastName": "String",
+          "universityId": "String | null",
+          "employeeId": "Integer | null"
+        }
+      }
+    ]
+  }
+]
+	* /api/report/comments/:reportId - POST
+Dedicated endpoint for creating a comment on a report and notifying report participants.
+          Security: Report creator, active assigned employee (employeeId required), & Superadmin
+{
+   "content": "String (required, 1-1000 chars)"
+}
+	* /api/report/comments/:commentId - PATCH
+Dedicated endpoint for editing a comment. Stores the previous content in ReportCommentEdit, sets isEdited = true, notifies report participants, and returns the updated comment including `editHistory`. No DELETE endpoint exists for comments.
+          Security: Original comment author (with active report comment access)
+{
+   "content": "String (required, 1-1000 chars)"
 }
 	* /api/reports/set-due/:reportId - PATCH
 Dedicated endpoint for changing the due date of a report
