@@ -266,7 +266,7 @@ describe('Report assignment, PR-style resolution review, and comments', () => {
             expect(mockReport.findByPk).not.toHaveBeenCalled();
         });
 
-        it('blocks Admin (role 2) from reopening a report already marked as Done (status 3)', async () => {
+        it('blocks Admin (role 2) from reopening a report already marked as Done (status 3) using a locked read inside a transaction', async () => {
             mockReport.findByPk.mockResolvedValueOnce(
                 makeModelInstance({ reportId: 5, reportStatus: 3 })
             );
@@ -279,10 +279,39 @@ describe('Report assignment, PR-style resolution review, and comments', () => {
 
             await SetReportStatus(req, res);
 
+            expect(mockSequelize.transaction).toHaveBeenCalledTimes(1);
+            expect(mockReport.findByPk).toHaveBeenCalledWith(5, {
+                transaction: mockTransaction,
+                lock: mockTransaction.LOCK.UPDATE
+            });
+            expect(mockTransaction.rollback).toHaveBeenCalledTimes(1);
+            expect(mockTransaction.commit).not.toHaveBeenCalled();
             expect(res.status).toHaveBeenCalledWith(403);
             expect(res.json).toHaveBeenCalledWith({
                 message: 'Only SuperAdmin can reopen a report marked as Done'
             });
+        });
+
+        it('rolls back transaction in SetReportStatus when target status matches current status', async () => {
+            mockReport.findByPk.mockResolvedValueOnce(
+                makeModelInstance({ reportId: 5, reportStatus: 2 })
+            );
+
+            const req = createMockReq({
+                params: { reportId: '5' },
+                body: { status: 2 }
+            });
+            const res = createMockRes({ userId: 2, role: 2 });
+
+            await SetReportStatus(req, res);
+
+            expect(mockReport.findByPk).toHaveBeenCalledWith(5, {
+                transaction: mockTransaction,
+                lock: mockTransaction.LOCK.UPDATE
+            });
+            expect(mockTransaction.rollback).toHaveBeenCalledTimes(1);
+            expect(mockTransaction.commit).not.toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledWith(400);
         });
 
         it('allows SuperAdmin (role 1) to mark status 3 directly and closes pending reviews', async () => {
@@ -306,6 +335,10 @@ describe('Report assignment, PR-style resolution review, and comments', () => {
 
             await SetReportStatus(req, res);
 
+            expect(mockReport.findByPk).toHaveBeenCalledWith(5, {
+                transaction: mockTransaction,
+                lock: mockTransaction.LOCK.UPDATE
+            });
             expect(mockReportResolutionReview.update).toHaveBeenCalledTimes(1);
             expect(mockTransaction.commit).toHaveBeenCalledTimes(1);
             expect(res.status).toHaveBeenCalledWith(200);
@@ -638,7 +671,28 @@ describe('Report assignment, PR-style resolution review, and comments', () => {
             expect(commentInstance.set).toHaveBeenCalledWith('content', 'Texto corregido');
             expect(commentInstance.set).toHaveBeenCalledWith('isEdited', true);
             expect(mockTransaction.commit).toHaveBeenCalledTimes(1);
+            expect(mockCreateUserNotification).toHaveBeenCalledTimes(1);
+            expect(mockCreateUserNotification).toHaveBeenCalledWith({
+                notificationType: 'Report',
+                requestDescription: 'Se editó un comentario en el reporte "Switch aula A101" (#7).',
+                fk_trigger: 7,
+                fk_user_trigger: 10,
+                fk_notified: 20
+            });
             expect(res.status).toHaveBeenCalledWith(200);
+            expect(res.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    commentId: 30,
+                    content: 'Texto corregido',
+                    isEdited: true,
+                    editHistory: [
+                        expect.objectContaining({
+                            editId: 1,
+                            previousContent: 'Texto original'
+                        })
+                    ]
+                })
+            );
         });
     });
 

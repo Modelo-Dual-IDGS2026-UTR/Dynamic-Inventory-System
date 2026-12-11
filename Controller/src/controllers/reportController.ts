@@ -272,24 +272,34 @@ const SetReportStatus = async (req: Request, res: Response) => {
             });
         }
 
-        const foundReport = await Report.findByPk(parsedReportId);
-        if (!foundReport) {
-            return res.status(404).json({ message: 'Report not found' });
-        }
-
-        const currentStatus = Number(foundReport.getDataValue('reportStatus'));
-        if (currentStatus === 3 && Number(jwtPayload.role) !== 1) {
-            return res.status(403).json({
-                message: 'Only SuperAdmin can reopen a report marked as Done'
-            });
-        }
-        if (status === currentStatus) {
-            return res.status(400).json({ message: 'The status could not change because is the same status' });
-        }
-
         const currentUserId = parsePositiveId(jwtPayload.userId);
         const transaction = await mySequelize.transaction();
+        let reportName: string;
+        let creatorId: number | null;
+        let assignedId: number | null;
+
         try {
+            const foundReport = await Report.findByPk(parsedReportId, {
+                transaction,
+                lock: transaction.LOCK.UPDATE
+            });
+            if (!foundReport) {
+                await transaction.rollback();
+                return res.status(404).json({ message: 'Report not found' });
+            }
+
+            const currentStatus = Number(foundReport.getDataValue('reportStatus'));
+            if (currentStatus === 3 && Number(jwtPayload.role) !== 1) {
+                await transaction.rollback();
+                return res.status(403).json({
+                    message: 'Only SuperAdmin can reopen a report marked as Done'
+                });
+            }
+            if (status === currentStatus) {
+                await transaction.rollback();
+                return res.status(400).json({ message: 'The status could not change because is the same status' });
+            }
+
             foundReport.set('reportStatus', status);
             await foundReport.save({ transaction });
 
@@ -312,8 +322,12 @@ const SetReportStatus = async (req: Request, res: Response) => {
                 );
             }
 
+            reportName = String(foundReport.getDataValue('reportName'));
+            creatorId = parsePositiveId(foundReport.getDataValue('fk_user_creator'));
+            assignedId = parsePositiveId(foundReport.getDataValue('fk_user_assigned'));
+
             await createHistoryLog({
-                historyDescription: `Se actualizó el estado del reporte "${foundReport.getDataValue('reportName')}" (#${parsedReportId}) a ${status}.`,
+                historyDescription: `Se actualizó el estado del reporte "${reportName}" (#${parsedReportId}) a ${status}.`,
                 actionType: 'UPDATE',
                 userId: currentUserId || Number(foundReport.getDataValue('fk_user_creator')),
                 itemId: foundReport.getDataValue('fk_item'),
@@ -328,13 +342,11 @@ const SetReportStatus = async (req: Request, res: Response) => {
             throw txError;
         }
 
-        const creatorId = parsePositiveId(foundReport.getDataValue('fk_user_creator'));
-        const assignedId = parsePositiveId(foundReport.getDataValue('fk_user_assigned'));
         await notifyDistinctUsers(
             [creatorId, assignedId],
             currentUserId,
             parsedReportId,
-            `El reporte "${foundReport.getDataValue('reportName')}" (#${parsedReportId}) ha cambiado a estado: ${status}.`
+            `El reporte "${reportName}" (#${parsedReportId}) ha cambiado a estado: ${status}.`
         );
 
         return res.status(200).json({ status });
@@ -764,6 +776,15 @@ const EditReportComment = async (req: Request, res: Response) => {
             await transaction.rollback();
             throw txError;
         }
+
+        const creatorId = parsePositiveId(foundReport.getDataValue('fk_user_creator'));
+        const assignedId = parsePositiveId(foundReport.getDataValue('fk_user_assigned'));
+        await notifyDistinctUsers(
+            [creatorId, assignedId],
+            access.userId,
+            reportId,
+            `Se editó un comentario en el reporte "${reportName}" (#${reportId}).`
+        );
 
         const updatedComment = await ReportComment.findByPk(parsedCommentId, {
             include: COMMENT_INCLUDES
